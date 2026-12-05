@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouterHistory } from 'vue-router'
 import { useAuthStore } from './stores/auth'
+import { currentHomePage } from './composables/homePage'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -26,6 +27,18 @@ export function makeRouter(history: RouterHistory = createWebHistory()) {
         name: 'today',
         component: () => import('./views/TodayView.vue'),
         meta: { title: 'Today' },
+      },
+      {
+        path: '/today',
+        name: 'today-page',
+        component: () => import('./views/TodayView.vue'),
+        meta: { title: 'Today' },
+      },
+      {
+        path: '/checkin',
+        name: 'checkin',
+        component: () => import('./views/CheckinView.vue'),
+        meta: { title: 'Check-in' },
       },
       {
         path: '/calendar',
@@ -90,7 +103,12 @@ export function makeRouter(history: RouterHistory = createWebHistory()) {
     await auth.init()
     const needsLogin = auth.loginRequired && !auth.authenticated
     if (needsLogin && !to.meta.public) return { name: 'login' }
-    if (!needsLogin && to.name === 'login') return { name: 'today' }
+    if (!needsLogin && to.name === 'login') {
+      return { name: currentHomePage() === 'checkin' ? 'checkin' : 'today' }
+    }
+    if (!needsLogin && to.path === '/' && currentHomePage() === 'checkin') {
+      return { name: 'checkin' }
+    }
   })
   return router
 }

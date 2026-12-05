@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { Icon } from '@iconify/vue'
 import { NAV_ITEMS } from '../nav'
+import { activeHomePage } from '../composables/homePage'
 import { usePrivacyStore } from '../stores/privacy'
 import { useTodayStore } from '../stores/today'
 import { useCalendarStore } from '../stores/calendar'
@@ -56,14 +57,21 @@ function toggleSidebar() {
   }
 }
 
+const navItems = computed(() =>
+  NAV_ITEMS.map((item) =>
+    item.name === 'today'
+      ? { ...item, path: activeHomePage.value === 'checkin' ? '/today' : '/' }
+      : item,
+  ),
+)
+
 function isNavActive(path: string) {
-  return path === '/' ? route.path === '/' : route.path.startsWith(path)
+  if (path === '/' || path === '/today') return route.path === '/' || route.path === '/today'
+  return route.path.startsWith(path)
 }
 
 const activeNav = computed(
-  () =>
-    NAV_ITEMS.find((n) => (n.path === '/' ? route.path === '/' : route.path.startsWith(n.path))) ??
-    NAV_ITEMS[0]!,
+  () => navItems.value.find((n) => isNavActive(n.path)) ?? navItems.value[0]!,
 )
 
 const subCrumb = computed<string | null>(() => {
@@ -159,7 +167,7 @@ const todayPct = computed(() =>
       <div class="flex flex-col p-3 flex-1">
         <nav data-nav :aria-label="t('nav.main')">
           <ul class="menu w-full gap-1 p-0">
-            <li v-for="n in NAV_ITEMS" :key="n.name">
+            <li v-for="n in navItems" :key="n.name">
               <RouterLink
                 :to="n.path"
                 class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
@@ -230,7 +238,14 @@ const todayPct = computed(() =>
               </span>
             </template>
 
-            <template v-if="route.name === 'today' && todayStore.view">
+            <template
+              v-if="
+                (route.name === 'today' ||
+                  route.name === 'today-page' ||
+                  route.name === 'checkin') &&
+                todayStore.view
+              "
+            >
               <span class="h-4 w-px bg-base-300/80 shrink-0" aria-hidden="true"></span>
               <span
                 class="inline-flex items-center gap-1.5 text-xs text-base-content/70 font-medium tabular-nums shrink-0"
@@ -307,7 +322,7 @@ const todayPct = computed(() =>
     <!-- Mobile bottom bar -->
     <nav data-nav class="dock md:hidden" :aria-label="t('nav.main')">
       <RouterLink
-        v-for="n in NAV_ITEMS"
+        v-for="n in navItems"
         :key="n.name"
         :to="n.path"
         :data-testid="`nav-bottom-${n.name}`"

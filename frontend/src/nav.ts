@@ -9,6 +9,7 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { name: 'today', path: '/', labelKey: 'nav.today', icon: 'lucide:calendar-check' },
+  { name: 'checkin', path: '/checkin', labelKey: 'nav.checkin', icon: 'lucide:sparkles' },
   { name: 'calendar', path: '/calendar', labelKey: 'nav.calendar', icon: 'lucide:calendar' },
   { name: 'projects', path: '/projects', labelKey: 'nav.projects', icon: 'lucide:folder' },
   { name: 'items', path: '/items', labelKey: 'nav.items', icon: 'lucide:list-checks' },

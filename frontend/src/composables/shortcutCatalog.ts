@@ -14,6 +14,7 @@ export const SHORTCUT_CATALOG: CatalogEntry[] = [
   { id: 'search.focus', keys: ['/'], scope: 'global', labelKey: 'shortcuts.label.search.focus' },
   { id: 'item.new', keys: ['n'], scope: 'global', labelKey: 'shortcuts.label.item.new' },
   { id: 'nav.today', keys: ['g t'], scope: 'global', labelKey: 'shortcuts.label.nav.today' },
+  { id: 'nav.checkin', keys: ['g d'], scope: 'global', labelKey: 'shortcuts.label.nav.checkin' },
   { id: 'nav.calendar', keys: ['g c'], scope: 'global', labelKey: 'shortcuts.label.nav.calendar' },
   { id: 'nav.projects', keys: ['g p'], scope: 'global', labelKey: 'shortcuts.label.nav.projects' },
   { id: 'nav.items', keys: ['g i'], scope: 'global', labelKey: 'shortcuts.label.nav.items' },

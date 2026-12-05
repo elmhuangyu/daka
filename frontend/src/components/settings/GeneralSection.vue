@@ -15,11 +15,17 @@ import {
   DATE_FORMAT_OPTIONS,
   type DateFormat,
 } from '../../i18n/format'
+import { activeHomePage, setHomePage, type HomePage } from '../../composables/homePage'
 
 const { t } = useI18n()
 const lang = ref(currentLocale())
 
 const dateFormat = ref<DateFormat>(currentDateFormat())
+const homePage = ref<HomePage>(activeHomePage.value)
+
+function changeHomePage() {
+  setHomePage(homePage.value)
+}
 
 const country = computed({
   get: () => splitRegion(region.value)[0],
@@ -219,6 +225,20 @@ async function save() {
             </option>
           </select>
           <span class="text-[11px] opacity-60">{{ t('settings.dateFormat.hint') }}</span>
+        </label>
+
+        <label class="form-control gap-1.5">
+          <span class="label-text font-medium text-xs">{{ t('settings.homePage.label') }}</span>
+          <select
+            v-model="homePage"
+            class="select select-bordered select-sm md:select-md w-full"
+            data-testid="g-home-page"
+            @change="changeHomePage"
+          >
+            <option value="today">{{ t('settings.homePage.today') }}</option>
+            <option value="checkin">{{ t('settings.homePage.checkin') }}</option>
+          </select>
+          <span class="text-[11px] opacity-60">{{ t('settings.homePage.hint') }}</span>
         </label>
 
         <label class="form-control gap-1.5">
