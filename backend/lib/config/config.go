@@ -224,10 +224,26 @@ func applyEnv(c *Config, getenv func(string) string) error {
 			*dst = v
 		}
 	}
-	secret := func(key string, dst *Secret) {
+	secret := func(key string, dst *Secret) error {
 		if v := getenv(key); v != "" {
 			*dst = Secret(v)
+			return nil
 		}
+		fileKey := key + "_FILE"
+		path := getenv(fileKey)
+		if path == "" {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return fmt.Errorf("read %s (%s): %w", fileKey, path, err)
+		}
+		v := strings.TrimSpace(string(data))
+		if v == "" {
+			return fmt.Errorf("%s (%s) is empty", fileKey, path)
+		}
+		*dst = Secret(v)
+		return nil
 	}
 	boolean := func(key string, dst *bool) error {
 		v := getenv(key)
@@ -249,17 +265,27 @@ func applyEnv(c *Config, getenv func(string) string) error {
 	str("DAKA_STATIC_DIR", &c.Server.StaticDir)
 	str("DAKA_TIMEZONE", &c.Timezone)
 	str("DAKA_DB_DRIVER", &c.DB.Driver)
-	secret("DAKA_DB_DSN", &c.DB.DSN)
+	if err := secret("DAKA_DB_DSN", &c.DB.DSN); err != nil {
+		return err
+	}
 	str("DAKA_AUTH_ISSUER", &c.Auth.Issuer)
 	str("DAKA_AUTH_CLIENT_ID", &c.Auth.ClientID)
-	secret("DAKA_AUTH_CLIENT_SECRET", &c.Auth.ClientSecret)
+	if err := secret("DAKA_AUTH_CLIENT_SECRET", &c.Auth.ClientSecret); err != nil {
+		return err
+	}
 	str("DAKA_AUTH_REDIRECT_URL", &c.Auth.RedirectURL)
 	if v := getenv("DAKA_AUTH_SCOPES"); v != "" {
 		c.Auth.Scopes = strings.FieldsFunc(v, func(r rune) bool { return r == ',' || r == ' ' })
 	}
-	secret("DAKA_AUTH_SHARED_SECRET", &c.Auth.SharedSecret)
-	secret("DAKA_SECRET_KEY", &c.Secrets.SecretKey)
-	secret("DAKA_SECRET_KEY_OLD", &c.Secrets.SecretKeyOld)
+	if err := secret("DAKA_AUTH_SHARED_SECRET", &c.Auth.SharedSecret); err != nil {
+		return err
+	}
+	if err := secret("DAKA_SECRET_KEY", &c.Secrets.SecretKey); err != nil {
+		return err
+	}
+	if err := secret("DAKA_SECRET_KEY_OLD", &c.Secrets.SecretKeyOld); err != nil {
+		return err
+	}
 	if v := getenv("DAKA_TRUSTED_PROXIES"); v != "" {
 		c.Server.TrustedProxies = nil
 		for _, e := range strings.Split(v, ",") {

@@ -162,3 +162,105 @@ func TestExampleConfigLoads(t *testing.T) {
 	require.Equal(t, d.DB.Driver, c.DB.Driver)
 	require.True(t, c.Auth.SecureCookie)
 }
+
+func TestLoadSecretFiles(t *testing.T) {
+	dir := t.TempDir()
+	writeSecret := func(name, content string) string {
+		p := filepath.Join(dir, name)
+		require.NoError(t, os.WriteFile(p, []byte(content), 0o600))
+		return p
+	}
+
+	dsnFile := writeSecret("dsn", "  postgres://u:p@h/db\n")
+	clientSecretFile := writeSecret("client_secret", "\tclient-secret-val\r\n")
+	sharedSecretFile := writeSecret("shared_secret", "shared-secret-value\n")
+	keyFile := writeSecret("secret_key", "  master-key-value  \n")
+	keyOldFile := writeSecret("secret_key_old", "old-key-1,old-key-2\n")
+	emptyFile := writeSecret("empty", "")
+	whitespaceFile := writeSecret("whitespace", "  \t\r\n  ")
+	missingFile := filepath.Join(dir, "does-not-exist")
+
+	tests := []struct {
+		name    string
+		env     map[string]string
+		check   func(t *testing.T, c *Config)
+		wantErr string
+	}{
+		{
+			name: "loads and trims all *_FILE secrets",
+			env: map[string]string{
+				"DAKA_DB_DSN_FILE":             dsnFile,
+				"DAKA_AUTH_CLIENT_SECRET_FILE": clientSecretFile,
+				"DAKA_AUTH_SHARED_SECRET_FILE": sharedSecretFile,
+				"DAKA_SECRET_KEY_FILE":         keyFile,
+				"DAKA_SECRET_KEY_OLD_FILE":     keyOldFile,
+			},
+			check: func(t *testing.T, c *Config) {
+				require.Equal(t, "postgres://u:p@h/db", c.DB.DSN.Reveal())
+				require.Equal(t, "client-secret-val", c.Auth.ClientSecret.Reveal())
+				require.Equal(t, "shared-secret-value", c.Auth.SharedSecret.Reveal())
+				require.Equal(t, "master-key-value", c.Secrets.SecretKey.Reveal())
+				require.Equal(t, "old-key-1,old-key-2", c.Secrets.SecretKeyOld.Reveal())
+			},
+		},
+		{
+			name: "direct env takes precedence over *_FILE even if file is missing",
+			env: map[string]string{
+				"DAKA_SECRET_KEY":              "direct-key",
+				"DAKA_SECRET_KEY_FILE":         missingFile,
+				"DAKA_AUTH_CLIENT_SECRET":      "direct-client-secret",
+				"DAKA_AUTH_CLIENT_SECRET_FILE": emptyFile,
+			},
+			check: func(t *testing.T, c *Config) {
+				require.Equal(t, "direct-key", c.Secrets.SecretKey.Reveal())
+				require.Equal(t, "direct-client-secret", c.Auth.ClientSecret.Reveal())
+			},
+		},
+		{
+			name: "empty direct env falls back to *_FILE",
+			env: map[string]string{
+				"DAKA_SECRET_KEY":      "",
+				"DAKA_SECRET_KEY_FILE": keyFile,
+			},
+			check: func(t *testing.T, c *Config) {
+				require.Equal(t, "master-key-value", c.Secrets.SecretKey.Reveal())
+			},
+		},
+		{
+			name:    "missing file returns error",
+			env:     map[string]string{"DAKA_SECRET_KEY_FILE": missingFile},
+			wantErr: "DAKA_SECRET_KEY_FILE",
+		},
+		{
+			name:    "empty file returns error",
+			env:     map[string]string{"DAKA_AUTH_CLIENT_SECRET_FILE": emptyFile},
+			wantErr: "DAKA_AUTH_CLIENT_SECRET_FILE",
+		},
+		{
+			name:    "whitespace-only file returns error",
+			env:     map[string]string{"DAKA_AUTH_SHARED_SECRET_FILE": whitespaceFile},
+			wantErr: "DAKA_AUTH_SHARED_SECRET_FILE",
+		},
+		{
+			name:    "missing DAKA_DB_DSN_FILE returns error",
+			env:     map[string]string{"DAKA_DB_DSN_FILE": missingFile},
+			wantErr: "DAKA_DB_DSN_FILE",
+		},
+		{
+			name:    "empty DAKA_SECRET_KEY_OLD_FILE returns error",
+			env:     map[string]string{"DAKA_SECRET_KEY_OLD_FILE": emptyFile},
+			wantErr: "DAKA_SECRET_KEY_OLD_FILE",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c, err := Load("", envFrom(tt.env))
+			if tt.wantErr != "" {
+				require.ErrorContains(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			tt.check(t, c)
+		})
+	}
+}
